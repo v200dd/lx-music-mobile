@@ -3,7 +3,8 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const lock = require('../../src/config/bundledSourceLock.json')
 const adapt = require('./adapt.cjs')
-const output = path.resolve(__dirname, '../../android/app/build/generated/lx-presets/assets/bundled-sources')
+const defaultRoot = path.resolve(__dirname, '../../android/app/build/generated/lx-presets/assets')
+const output = path.join(process.env.LX_PRESET_ASSET_ROOT || defaultRoot, 'bundled-sources')
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 
 async function inputBytes(entry) {
@@ -21,6 +22,14 @@ async function prepare() {
     const dest = path.join(output, `${entry.slug}.js`)
     const existing = await fs.readFile(dest).catch(err => { if (err.code !== 'ENOENT') throw err })
     if (existing && sha(existing) === entry.assetSha256) continue
+    // Reuse hash-verified assets prepared by npm run test:sources, if present.
+    if (process.env.LX_PRESET_ASSET_ROOT) {
+      const cached = await fs.readFile(path.join(defaultRoot, 'bundled-sources', `${entry.slug}.js`)).catch(err => { if (err.code !== 'ENOENT') throw err })
+      if (cached && sha(cached) === entry.assetSha256) {
+        await fs.writeFile(dest, cached)
+        continue
+      }
+    }
     const raw = await inputBytes(entry)
     if (sha(raw) !== entry.sha256) throw Error(`Upstream hash mismatch: ${entry.path}`)
     const asset = await adapt(entry, raw.toString('utf8'))

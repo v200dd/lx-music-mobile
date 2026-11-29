@@ -102,19 +102,27 @@ def verCode = npmPackageJson["versionCode"]
 def verName = npmPackageJson["version"]
 def applicationName = npmPackageJson["name"]
 
-// Package the pinned scripts as Android assets, not as executable Metro modules.
-// Gradle tracks the recipe and both digests through the lock file.
-def presetAssets = file("$buildDir/generated/lx-presets/assets")
-def prepareLxSources = tasks.register("prepareLxSources", Exec) {
-    workingDir rootProject.projectDir.parentFile
-    commandLine "node", "scripts/bundled-sources/prepare.cjs"
-    inputs.files(fileTree("../../scripts/bundled-sources") { include "*.cjs" },
-        file("../../src/config/bundledSourceLock.json"), file("../../package-lock.json"))
-    outputs.dir(presetAssets)
+// AGP owns each variant's generated asset directory and wires its producer
+// into all consumers, including mergeAssets and the release lint model.
+abstract class PrepareLxAssets extends Exec {
+    @org.gradle.api.tasks.OutputDirectory
+    abstract org.gradle.api.file.DirectoryProperty getGeneratedAssets()
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def prepare = tasks.register("prepare${variant.name.capitalize()}LxSources", PrepareLxAssets) {
+        workingDir rootProject.projectDir.parentFile
+        commandLine "node", "scripts/bundled-sources/prepare.cjs"
+        inputs.files(fileTree("../../scripts/bundled-sources") { include "*.cjs" },
+            file("../../src/config/bundledSourceLock.json"), file("../../package-lock.json"))
+        doFirst { task ->
+            task.environment("LX_PRESET_ASSET_ROOT", task.generatedAssets.get().asFile.absolutePath)
+        }
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(prepare, { task -> task.generatedAssets })
 }
 
 android {
-    sourceSets.main.assets.srcDir(presetAssets)
     ndkVersion rootProject.ext.ndkVersion
 
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -215,8 +223,3 @@ dependencies {
 }
 
 apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
-
-// Run before asset merging in debug, release and custom build variants.
-tasks.configureEach { task ->
-    if (task.name.startsWith("merge") && task.name.endsWith("Assets")) task.dependsOn(prepareLxSources)
-}
