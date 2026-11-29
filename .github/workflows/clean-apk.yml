@@ -1,0 +1,97 @@
+name: Build clean Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/clean-mobile-bundled-sources]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Install dependencies and verify bundled sources
+        run: |
+          git config --global url.https://github.com/.insteadOf ssh://git@github.com/
+          npm ci --no-audit --no-fund
+          npm run test:sources
+      - name: Install pinned Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;26.1.10909125' 'cmake;3.22.1'
+      - name: Build standalone release APK
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_STORE_FILE_BASE64 }}
+          RELEASE_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+          RELEASE_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_PASS: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/lx-clean-signing.keystore"
+          trap 'rm -f "$ks"' EXIT
+          if [[ -n "$KEYSTORE_B64" ]]; then
+            : "${RELEASE_ALIAS:?Missing signing alias}" "${RELEASE_STORE_PASS:?Missing signing password}" "${RELEASE_KEY_PASS:?Missing key password}"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ks"
+            echo 'Signing: repository certificate' >> "$GITHUB_STEP_SUMMARY"
+          else
+            RELEASE_ALIAS=ci-preview
+            RELEASE_STORE_PASS=$(openssl rand -hex 24)
+            echo "::add-mask::$RELEASE_STORE_PASS"
+            export RELEASE_STORE_PASS RELEASE_KEY_PASS="$RELEASE_STORE_PASS"
+            keytool -genkeypair -keystore "$ks" -storetype PKCS12 -alias "$RELEASE_ALIAS" -keyalg RSA -keysize 3072 -validity 3650 -storepass:env RELEASE_STORE_PASS -keypass:env RELEASE_KEY_PASS -dname 'CN=LX Music CI Preview'
+            echo 'Signing: ephemeral CI preview certificate (unique to this run)' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          unset KEYSTORE_B64
+          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$ks" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS="$RELEASE_ALIAS" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD="$RELEASE_STORE_PASS" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD="$RELEASE_KEY_PASS"
+          ./gradlew --no-daemon --console=plain --max-workers=2 :app:assembleRelease
+      - name: Verify universal APK, signature and resource digests
+        run: |
+          set -euo pipefail
+          apks=(android/app/build/outputs/apk/release/*-universal.apk)
+          test "${#apks[@]}" -eq 1 && test -s "${apks[0]}"
+          mkdir -p dist
+          cp "${apks[0]}" dist/LX-Music-clean-universal.apk
+          apk=dist/LX-Music-clean-universal.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt"
+          grep -E 'Verified using v[12] scheme|certificate SHA-256 digest' "$RUNNER_TEMP/apk-signature.txt" >> "$GITHUB_STEP_SUMMARY"
+          "$bt/zipalign" -c 4 "$apk"
+          "$bt/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
+          if grep -Fq 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/permissions.txt"; then exit 1; fi
+          python3 - <<'PY'
+          import hashlib, json, pathlib, zipfile
+          entries = json.loads(pathlib.Path('src/config/bundledSourceLock.json').read_text())['sources']
+          with zipfile.ZipFile('dist/LX-Music-clean-universal.apk') as z:
+              names = set(z.namelist())
+              pins = {'assets/bundled-sources/' + e['slug'] + '.js': e['assetSha256'] for e in entries}
+              assert len(pins) == 13 and {n for n in names if n.startswith('assets/bundled-sources/') and n.endswith('.js')} == set(pins)
+              assert all(hashlib.sha256(z.read(n)).hexdigest() == digest for n, digest in pins.items())
+              assert z.read('assets/script/user-api-preload.js') == pathlib.Path('android/app/src/main/assets/script/user-api-preload.js').read_bytes()
+              assert len(z.read('assets/index.android.bundle')) > 0
+              assert {n.split('/')[1] for n in names if n.startswith('lib/') and n.endswith('.so')} == {'arm64-v8a','armeabi-v7a','x86','x86_64'}
+          PY
+          (cd dist && sha256sum *.apk > SHA256SUMS)
+          cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LX-Music-clean-universal
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
