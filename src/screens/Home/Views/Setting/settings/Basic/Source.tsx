@@ -7,6 +7,7 @@ import CheckBox from '@/components/common/CheckBox'
 import { createStyle } from '@/utils/tools'
 import { setApiSource } from '@/core/apiSource'
 import { useI18n } from '@/lang'
+import { bundledSources } from '@/config/bundledSources'
 import apiSourceInfo from '@/utils/musicSdk/api-source-info'
 import { useSettingValue } from '@/store/setting/hook'
 import { useStatus, useUserApiList } from '@/store/userApi'
@@ -75,13 +76,13 @@ export default memo(() => {
 
       return status
     }
-    return userApiListRaw.map(api => {
+    return [...bundledSources, ...userApiListRaw].map(api => {
       const statusLabel = api.id == apiSourceSetting ? `[${getApiStatus()}]` : ''
       return {
         id: api.id,
         name: api.name,
         label: `${api.name}${statusLabel}`,
-        desc: [/^\d/.test(api.version) ? `v${api.version}` : api.version].filter(Boolean).join(', '),
+        desc: ['asset' in api ? t('setting_basic_source_bundled') : '', /^\d/.test(api.version) ? `v${api.version}` : api.version].filter(Boolean).join(', '),
         statusLabel,
         // status: apiStatus.status,
         // message: apiStatus.message,

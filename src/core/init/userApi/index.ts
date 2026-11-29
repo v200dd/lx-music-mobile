@@ -1,10 +1,9 @@
-import { type InitParams, onScriptAction, sendAction, type ResponseParams, type UpdateInfoParams, type RequestParams } from '@/utils/nativeModules/userApi'
+import { type InitParams, onScriptAction, sendAction, type ResponseParams, type RequestParams } from '@/utils/nativeModules/userApi'
 import { log, setUserApiList, setUserApiStatus } from '@/core/userApi'
 import settingState from '@/store/setting/state'
 import BackgroundTimer from 'react-native-background-timer'
 import { fetchData } from './request'
 import { getUserApiList } from '@/utils/data'
-import { confirmDialog, openUrl, tipDialog } from '@/utils/tools'
 
 
 export default async(setting: LX.AppSetting) => {
@@ -63,13 +62,13 @@ export default async(setting: LX.AppSetting) => {
     global.state_event.on('apiSourceUpdated', handleApiUpdate)
     return requestPromise
   }
-  const handleUserApiResponse = ({ status, result, requestKey, errorMessage }: ResponseParams) => {
+  const handleUserApiResponse = ({ status, result, requestKey }: ResponseParams) => {
     const target = userApiRequestMap.get(requestKey)
     if (!target) return
     userApiRequestMap.delete(requestKey)
     BackgroundTimer.clearTimeout(target.timeout)
     if (status) target.resolve(result)
-    else target.reject(new Error(errorMessage ?? 'failed'))
+    else target.reject(new Error(global.i18n.t('setting_basic_source_status_failed')))
   }
   const handleStateChange = ({ status, errorMessage, info }: InitParams) => {
     // console.log(status, message, info)
@@ -178,40 +177,9 @@ export default async(setting: LX.AppSetting) => {
         global.lx.apis = apis
         global.state_event.apiSourceUpdated(settingState.setting['common.apiSource'])
       }
-    } else {
-      if (errorMessage) {
-        void tipDialog({
-          message: `${global.i18n.t('user_api__init_failed_alert', { name: info.name })}\n${errorMessage}`,
-          // selection: true,
-          btnText: global.i18n.t('ok'),
-        })
-      }
     }
     if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](status)
   }
-  const showUpdateAlert = ({ name, log, updateUrl }: UpdateInfoParams) => {
-    if (updateUrl) {
-      void confirmDialog({
-        message: `${global.i18n.t('user_api_update_alert', { name })}\n${log}`,
-        // selection: true,
-        // showCancel: true,
-        confirmButtonText: global.i18n.t('user_api_update_alert_open_url'),
-        cancelButtonText: global.i18n.t('close'),
-      }).then(confirm => {
-        if (!confirm) return
-        setTimeout(() => {
-          void openUrl(updateUrl)
-        }, 300)
-      })
-    } else {
-      void tipDialog({
-        message: `${global.i18n.t('user_api_update_alert', { name })}\n${log}`,
-        // selection: true,
-        btnText: global.i18n.t('ok'),
-      })
-    }
-  }
-
   onScriptAction((event) => {
     // console.log('script actuon: ', event)
     switch (event.action) {
@@ -227,9 +195,6 @@ export default async(setting: LX.AppSetting) => {
         break
       case 'cancelRequest':
         cancelRequest(event.data, 'request canceled')
-        break
-      case 'showUpdateAlert':
-        showUpdateAlert(event.data)
         break
       case 'log':
         switch ((event as unknown as { type: keyof typeof log }).type) {

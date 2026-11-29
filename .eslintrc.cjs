@@ -76,6 +76,7 @@ module.exports = {
     },
   },
   ignorePatterns: [
+    'android/app/build/',
     'node_modules',
     '*.min.js',
     'test.js',

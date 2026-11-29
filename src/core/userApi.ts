@@ -1,20 +1,27 @@
+import RNFS from 'react-native-fs'
+import { bundledSources } from '@/config/bundledSources'
 import { action, state } from '@/store/userApi'
 import { addUserApi, getUserApiScript, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore } from '@/utils/data'
 import { destroy, loadScript } from '@/utils/nativeModules/userApi'
 import { log as writeLog } from '@/utils/log'
 
 
+let loadGeneration = 0
 export const setUserApi = async(apiId: string) => {
   global.lx.qualityList = {}
   setUserApiStatus(false, 'initing')
 
-  const target = state.list.find(api => api.id === apiId)
+  const generation = ++loadGeneration
+  const preset = bundledSources.find(api => api.id === apiId)
+  const target = preset ?? state.list.find(api => api.id === apiId)
   if (!target) throw new Error('api not found')
-  const script = await getUserApiScript(target.id)
+  const script = preset ? await RNFS.readFileAssets(preset.asset, 'utf8') : await getUserApiScript(target.id)
+  if (generation !== loadGeneration) return
   loadScript({ ...target, script })
 }
 
 export const destroyUserApi = () => {
+  ++loadGeneration
   destroy()
 }
 
