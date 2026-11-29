@@ -102,7 +102,19 @@ def verCode = npmPackageJson["versionCode"]
 def verName = npmPackageJson["version"]
 def applicationName = npmPackageJson["name"]
 
+// Package the pinned scripts as Android assets, not as executable Metro modules.
+// Gradle tracks the recipe and both digests through the lock file.
+def presetAssets = file("$buildDir/generated/lx-presets/assets")
+def prepareLxSources = tasks.register("prepareLxSources", Exec) {
+    workingDir rootProject.projectDir.parentFile
+    commandLine "node", "scripts/bundled-sources/prepare.cjs"
+    inputs.files(fileTree("../../scripts/bundled-sources") { include "*.cjs" },
+        file("../../src/config/bundledSourceLock.json"), file("../../package-lock.json"))
+    outputs.dir(presetAssets)
+}
+
 android {
+    sourceSets.main.assets.srcDir(presetAssets)
     ndkVersion rootProject.ext.ndkVersion
 
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -203,3 +215,8 @@ dependencies {
 }
 
 apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
+
+// Run before asset merging in debug, release and custom build variants.
+tasks.configureEach { task ->
+    if (task.name.startsWith("merge") && task.name.endsWith("Assets")) task.dependsOn(prepareLxSources)
+}

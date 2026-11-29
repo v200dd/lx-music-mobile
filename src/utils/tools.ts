@@ -1,11 +1,9 @@
 import { Platform, ToastAndroid, BackHandler, Linking, Dimensions, Alert, Appearance, PermissionsAndroid, AppState, StyleSheet, type ScaledSize } from 'react-native'
 // import ExtraDimensions from 'react-native-extra-dimensions-android'
 import Clipboard from '@react-native-clipboard/clipboard'
-import { storageDataPrefix } from '@/config/constant'
 import { gzipFile, readFile, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
-import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
+import { getSystemLocales, shareText } from '@/utils/nativeModules/utils'
 import musicSdk from '@/utils/musicSdk'
-import { getData, removeData, saveData } from '@/plugins/storage'
 import BackgroundTimer from 'react-native-background-timer'
 import { scaleSizeH, scaleSizeW, setSpText } from './pixelRatio'
 import { toOldMusicInfo } from './index'
@@ -241,95 +239,6 @@ export const clipboardWriteText = (str: string) => {
 }
 
 
-export const checkNotificationPermission = async() => {
-  const isHide = await getData(storageDataPrefix.notificationTipEnable)
-  if (isHide != null) return
-  const enabled = await isNotificationsEnabled()
-  if (enabled) return
-  return new Promise<void>((resolve) => {
-    Alert.alert(
-      global.i18n.t('notifications_check_title'),
-      global.i18n.t('notifications_check_tip'),
-      [
-        {
-          text: global.i18n.t('never_show'),
-          onPress: () => {
-            void saveData(storageDataPrefix.notificationTipEnable, '1')
-            toast(global.i18n.t('disagree_tip'))
-            resolve()
-          },
-        },
-        {
-          text: global.i18n.t('disagree'),
-          onPress: () => {
-            toast(global.i18n.t('disagree_tip'))
-            resolve()
-          },
-        },
-        {
-          text: global.i18n.t('agree_go'),
-          onPress: () => {
-            requestAnimationFrame(() => {
-              void requestNotificationPermission().then((result) => {
-                if (!result) toast(global.i18n.t('disagree_tip'))
-                resolve()
-              })
-            })
-          },
-        },
-      ],
-    )
-  })
-}
-
-
-export const checkIgnoringBatteryOptimization = async() => {
-  const isHide = await getData(storageDataPrefix.ignoringBatteryOptimizationTipEnable)
-  if (isHide != null) return
-  const enabled = await isIgnoringBatteryOptimization()
-  if (enabled) return
-  return new Promise<void>((resolve) => {
-    Alert.alert(
-      global.i18n.t('ignoring_battery_optimization_check_title'),
-      global.i18n.t('ignoring_battery_optimization_check_tip'),
-      [
-        {
-          text: global.i18n.t('never_show'),
-          onPress: () => {
-            void saveData(storageDataPrefix.ignoringBatteryOptimizationTipEnable, '1')
-            toast(global.i18n.t('disagree_tip'))
-            resolve()
-          },
-        },
-        {
-          text: global.i18n.t('disagree'),
-          onPress: () => {
-            toast(global.i18n.t('disagree_tip'))
-            resolve()
-          },
-        },
-        {
-          text: global.i18n.t('agree_to'),
-          onPress: () => {
-            requestAnimationFrame(() => {
-              void requestIgnoreBatteryOptimization().then((result) => {
-                if (!result) toast(global.i18n.t('disagree_tip'))
-                resolve()
-              })
-            })
-          },
-        },
-      ],
-    )
-  })
-}
-export const resetNotificationPermissionCheck = async() => {
-  return removeData(storageDataPrefix.notificationTipEnable)
-}
-export const resetIgnoringBatteryOptimizationCheck = async() => {
-  return removeData(storageDataPrefix.ignoringBatteryOptimizationTipEnable)
-}
-
 export const formatMusicName = (format: string, name: string, singer: string) => {
   return format.replace('歌手', singer).replace('歌名', name)
 }
@@ -546,34 +455,3 @@ export const getRowInfo = (type: RowInfoType = 'full'): RowInfo => {
 }
 
 export const toMD5 = stringMd5
-
-
-export const cheatTip = async() => {
-  const isRead = await getData<boolean>(storageDataPrefix.cheatTip)
-  if (isRead) return
-
-  return tipDialog({
-    title: '谨防被骗提示',
-    message: `1. 本项目无微信公众号之类的所谓「官方账号」，也未在小米、华为、vivo 等应用商店发布应用，商店内的「LX Music」「洛雪音乐」相关的应用全部属于假冒应用，谨防被骗！\n
-2. 本软件完全无广告且无引流（如需要加群、关注公众号之类才能使用或者升级）的行为，若你使用过程中遇到广告或者引流的信息，则表明你当前运行的软件是第三方修改版。\n
-3. 目前本项目的原始发布地址只有 GitHub，其他渠道均为第三方转载发布，可信度请自行鉴别。`,
-    btnText: '我知道了 (Close)',
-    bgClose: true,
-  }).then(() => {
-    void saveData(storageDataPrefix.cheatTip, true)
-  })
-}
-
-export const remoteLyricTip = async() => {
-  const isRead = await getData<boolean>(storageDataPrefix.remoteLyricTip)
-  if (isRead) return
-
-  return tipDialog({
-    title: '有点温馨的提示',
-    message: '若你将本功能用于汽车，请记住这个：\n道路千万条，安全第一条！\n道路千万条，安全第一条！！\n道路千万条，安全第一条！！！',
-    btnText: '我知道了 (Close)',
-    bgClose: true,
-  }).then(() => {
-    void saveData(storageDataPrefix.remoteLyricTip, true)
-  })
-}

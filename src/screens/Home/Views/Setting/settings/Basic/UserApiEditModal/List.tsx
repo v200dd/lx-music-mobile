@@ -6,28 +6,23 @@ import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { useUserApiList, state as userApiState } from '@/store/userApi'
 import { useSettingValue } from '@/store/setting/hook'
-import { removeUserApi, setUserApiAllowShowUpdateAlert } from '@/core/userApi'
+import { removeUserApi } from '@/core/userApi'
 import { BorderRadius } from '@/theme'
-import CheckBox from '@/components/common/CheckBox'
 import { Icon } from '@/components/common/Icon'
 import settingState from '@/store/setting/state'
+import { defaultBundledSourceId } from '@/config/bundledSources'
 import apiSourceInfo from '@/utils/musicSdk/api-source-info'
 import { setApiSource } from '@/core/apiSource'
 
 const formatVersionName = (version: string) => {
   return /^\d/.test(version) ? `v${version}` : version
 }
-const ListItem = ({ item, activeId, onRemove, onChangeAllowShowUpdateAlert }: {
+const ListItem = ({ item, activeId, onRemove }: {
   item: LX.UserApi.UserApiInfo
   activeId: string
   onRemove: (id: string, name: string) => void
-  onChangeAllowShowUpdateAlert: (id: string, enabled: boolean) => void
 }) => {
   const theme = useTheme()
-  const t = useI18n()
-  const changeAllowShowUpdateAlert = (check: boolean) => {
-    onChangeAllowShowUpdateAlert(item.id, check)
-  }
   const handleRemove = () => {
     onRemove(item.id, item.name)
   }
@@ -42,18 +37,7 @@ const ListItem = ({ item, activeId, onRemove, onChangeAllowShowUpdateAlert }: {
               <Text size={12} color={theme['c-font-label']}>{ '   ' + formatVersionName(item.version) }</Text>
             ) : null
           }
-          {
-            item.author ? (
-              <Text size={12} color={theme['c-font-label']}>{ '   ' + item.author }</Text>
-            ) : null
-          }
         </Text>
-        {
-          item.description ? (
-            <Text size={12} color={theme['c-font-label']}>{item.description}</Text>
-          ) : null
-        }
-        <CheckBox check={item.allowShowUpdateAlert} label={t('user_api_allow_show_update_alert')} onChange={changeAllowShowUpdateAlert} size={0.86} />
       </View>
       <View style={styles.listItemRight}>
         <TouchableOpacity style={styles.btn} onPress={handleRemove}>
@@ -91,12 +75,9 @@ export default () => {
       if (settingState.setting['common.apiSource'] == id) {
         let backApiId = apiSourceInfo.find(api => !api.disabled)?.id
         if (!backApiId) backApiId = userApiState.list[0]?.id
-        setApiSource(backApiId ?? '')
+        setApiSource(backApiId ?? defaultBundledSourceId)
       }
     })
-  }, [])
-  const handleChangeAllowShowUpdateAlert = useCallback((id: string, enabled: boolean) => {
-    void setUserApiAllowShowUpdateAlert(id, enabled)
   }, [])
 
   return (
@@ -111,7 +92,6 @@ export default () => {
                 item={item}
                 activeId={apiSource}
                 onRemove={handleRemove}
-                onChangeAllowShowUpdateAlert={handleChangeAllowShowUpdateAlert}
               />
               )
             })

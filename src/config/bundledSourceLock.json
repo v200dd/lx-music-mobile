@@ -1,0 +1,109 @@
+{
+  "revision": "65d3b23c0ba356cb3117979a53493ab9f7473c46",
+  "sources": [
+    {
+      "slug": "qdy",
+      "name": "全豆要",
+      "version": "9.3",
+      "path": "qdy/9.3.js",
+      "sha256": "213f73232562b528826dd97601e74212b517014e06fd614b28d8d8aa0dda400c",
+      "assetSha256": "213f73232562b528826dd97601e74212b517014e06fd614b28d8d8aa0dda400c"
+    },
+    {
+      "slug": "qingliang",
+      "name": "轻量音源",
+      "version": "2.1.0",
+      "path": "qingliang/2.1.0.js",
+      "sha256": "f5d589c4ebe583800b25fe12e35dfd4f807f1758bfbea83054df4b9a4f95aa29",
+      "assetSha256": "f5d589c4ebe583800b25fe12e35dfd4f807f1758bfbea83054df4b9a4f95aa29"
+    },
+    {
+      "slug": "huanyin",
+      "name": "幻音",
+      "version": "v3",
+      "path": "huanyin/3.js",
+      "sha256": "4a81129240ecae3ebf6b42f28c73e2d37bbcb6fccac9a73a401d90cdd36bee5f",
+      "assetSha256": "4a81129240ecae3ebf6b42f28c73e2d37bbcb6fccac9a73a401d90cdd36bee5f"
+    },
+    {
+      "slug": "changqing",
+      "name": "长青",
+      "version": "1.3.0",
+      "path": "changqing/1.3.0.js",
+      "sha256": "6a942987c1e111a113376fbf8ff9fb677c487058f16ce792779c72f69c4ed6de",
+      "assetSha256": "6a942987c1e111a113376fbf8ff9fb677c487058f16ce792779c72f69c4ed6de"
+    },
+    {
+      "slug": "feichangdao",
+      "name": "非常刀",
+      "version": "v5",
+      "path": "feichangdao/5.js",
+      "sha256": "49486cab064e64d5ad63723e670c44ee55eadadcc790ccf493351fbde64284d7",
+      "assetSha256": "49486cab064e64d5ad63723e670c44ee55eadadcc790ccf493351fbde64284d7"
+    },
+    {
+      "slug": "fish",
+      "name": "Fish",
+      "version": "1.9.0",
+      "path": "fish/1.9.0.js",
+      "sha256": "a711e152c4f28c32fd46b38839a70f476e0b669905773a90e2ce63246136af47",
+      "assetSha256": "a711e152c4f28c32fd46b38839a70f476e0b669905773a90e2ce63246136af47"
+    },
+    {
+      "slug": "helloworld",
+      "name": "Hello World",
+      "version": "260925",
+      "path": "helloworld/260925.js",
+      "sha256": "12d7a289647b4f4ff8b94d4b27d06a55b7ca9b9be6ac89c602cac2052eced723",
+      "assetSha256": "004f14fdf57dadc2004823268ed6ba5fa8ec863af882279fa979f6b57daf15f8"
+    },
+    {
+      "slug": "hyw",
+      "name": "HYWmusic 公益版",
+      "version": "v1.2.0",
+      "path": "hyw/1.2.0.js",
+      "sha256": "0f48bdab4205e4423397f970b926565085a5af4f3b8a8a19f4cdc0e755647cd5",
+      "assetSha256": "ab6e773080b584059f6b6fabc540474838e5e0ca68b593311a062a7d79c17353"
+    },
+    {
+      "slug": "jiexiang",
+      "name": "杰翔聚合",
+      "version": "2.3.0",
+      "path": "jiexiang/2.3.0.js",
+      "sha256": "a4f25710ea8c993e20626df2345fb933607eb4b91b794bd323f954e7085b94df",
+      "assetSha256": "e9d3e98afd3121311d6a08c2d4a4348711f57a84188e851d7f54f2af76d01c05"
+    },
+    {
+      "slug": "suyin",
+      "name": "溯音",
+      "version": "v1",
+      "path": "suyin/1.js",
+      "sha256": "d10c9c28823b5c2ce4e3fef3b25b8ff16d2d165bd0883e2b866900ef7c0dc0ee",
+      "assetSha256": "f8851fd2d91c4d69fcea8dc61be52303d14d4f2ff848e74ade3012f09087bd75"
+    },
+    {
+      "slug": "xinghai",
+      "name": "星海",
+      "version": "v3.2.20",
+      "path": "xinghai/3.2.20.js",
+      "sha256": "b21de3a45a2b41ecfba8640bb3018effb0ad054e6bd1da71473e5a46f603a94d",
+      "assetSha256": "f1490cbcb0168612fa50f486b9676bf146a663f4f0b52a55add65f6173c3393e"
+    },
+    {
+      "slug": "xinglan",
+      "name": "星澜聚合",
+      "version": "v4.0.2",
+      "path": "xinglan/4.0.2.js",
+      "sha256": "d186346cec8f813dc447bebcc4d5a29a5ad41f62c90102edb196d67cc870eaf2",
+      "assetSha256": "6c7b0e7b424c7c8edd6d260e529f5dedfcae0f0cc4e6c4724a97a4e1043e6ca7"
+    },
+    {
+      "slug": "yuningxi",
+      "name": "玉宁熙（备用）",
+      "version": "v1.2.5",
+      "path": "yuningxi/1.2.5.js",
+      "sha256": "5dd4752c16c17f7bab45dccf87dcd3f3c2a6e251e62bad68bde9554bfd275f79",
+      "assetSha256": "5dd4752c16c17f7bab45dccf87dcd3f3c2a6e251e62bad68bde9554bfd275f79"
+    }
+  ]
+}

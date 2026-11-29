@@ -1,8 +1,10 @@
+import { defaultBundledSourceId } from './bundledSources'
+
 const defaultSetting: LX.AppSetting = {
   version: '2.1',
   'common.isAutoTheme': false,
   'common.langId': null,
-  'common.apiSource': '',
+  'common.apiSource': defaultBundledSourceId,
   'common.sourceNameType': 'alias',
   'common.shareType': 'system',
   'common.isAgreePact': false,

@@ -20,7 +20,9 @@
     "clear": "cd android && gradlew.bat clean",
     "clear:full": "git clean -fdx -e android/keystore.properties -e android/app/*.keystore",
     "build:theme": "node src/theme/themes/createThemes.js",
-    "publish": "node publish"
+    "publish": "node publish",
+    "sources:prepare": "node scripts/bundled-sources/prepare.cjs",
+    "test:sources": "npm run sources:prepare && node --test scripts/bundled-sources/check.test.cjs"
   },
   "engines": {
     "node": ">= 18",
@@ -88,7 +90,8 @@
     "eslint-config-standard-with-typescript": "^43.0.1",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "terser": "5.49.0"
   },
   "overrides": {
     "@react-native-community/cli-platform-android": {
