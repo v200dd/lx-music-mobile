@@ -25,6 +25,10 @@ jobs:
           java-version: '17'
           cache: gradle
       - name: Install dependencies and verify bundled sources
+        env:
+          # npm installs the Git packages' build-time dependencies separately
+          # from our lockfile. Resolve those ranges as of the base release.
+          npm_config_before: '2026-11-28T03:46:03Z'
         run: |
           git config --global url.https://github.com/.insteadOf ssh://git@github.com/
           npm ci --no-audit --no-fund
