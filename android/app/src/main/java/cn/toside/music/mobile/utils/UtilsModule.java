@@ -20,20 +20,28 @@ import androidx.core.content.FileProvider;
 import androidx.core.os.LocaleListCompat;
 
 import com.facebook.react.bridge.Arguments;
+import com.facebook.react.bridge.BaseActivityEventListener;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
+import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.bridge.WritableArray;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
 
 import java.io.File;
+import java.util.Collections;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
+import cn.toside.music.mobile.BuildConfig;
+
 public class UtilsModule extends ReactContextBaseJavaModule {
+  private static final int CAR_AUDIO_REQUEST = 4912;
   private final ReactApplicationContext reactContext;
+  private Promise carAudioPromise;
 
   private int listenerCount = 0;
 
@@ -44,11 +52,65 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     this.reactContext = reactContext;
     utilsEvent = new UtilsEvent(reactContext);
     registerScreenBroadcastReceiver();
+    if (BuildConfig.IS_CAR_EDITION) {
+      reactContext.addActivityEventListener(new BaseActivityEventListener() {
+        @Override
+        public void onActivityResult(Activity activity, int requestCode, int resultCode, Intent data) {
+          if (requestCode != CAR_AUDIO_REQUEST || carAudioPromise == null) return;
+          Promise request = carAudioPromise;
+          carAudioPromise = null;
+          if (resultCode == Activity.RESULT_CANCELED) {
+            request.resolve(null);
+            return;
+          }
+          Uri uri = data == null ? null : data.getData();
+          if (resultCode != Activity.RESULT_OK || uri == null || !"content".equals(uri.getScheme())) {
+            request.reject("CAR_AUDIO_RESULT", "The file picker did not return an audio document");
+            return;
+          }
+          try {
+            reactContext.getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            request.resolve(uri.toString());
+          } catch (SecurityException ex) {
+            request.reject("CAR_AUDIO_PERMISSION", ex);
+          }
+        }
+      });
+    }
   }
 
   @Override
   public String getName() {
     return "UtilsModule";
+  }
+
+  @Override
+  public Map<String, Object> getConstants() {
+    return Collections.singletonMap("isCarEdition", BuildConfig.IS_CAR_EDITION);
+  }
+
+  @ReactMethod
+  public void pickCarAudioFile(Promise promise) {
+    UiThreadUtil.runOnUiThread(() -> {
+      final Activity activity = getCurrentActivity();
+      if (!BuildConfig.IS_CAR_EDITION || activity == null || carAudioPromise != null) {
+        promise.reject("CAR_AUDIO_PICKER", "The car audio picker is not available");
+        return;
+      }
+      // Keep a read-only URI grant for the playlist; don't load or copy the file into app memory.
+      Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE)
+        .setType("*/*")
+        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "application/ogg"})
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      carAudioPromise = promise;
+      try {
+        activity.startActivityForResult(intent, CAR_AUDIO_REQUEST);
+      } catch (Exception ex) {
+        carAudioPromise = null;
+        promise.reject("CAR_AUDIO_PICKER", ex);
+      }
+    });
   }
 
   @ReactMethod

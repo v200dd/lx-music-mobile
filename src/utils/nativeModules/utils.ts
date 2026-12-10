@@ -6,6 +6,8 @@ export const exitApp = UtilsModule.exitApp
 
 export const getSupportedAbis = UtilsModule.getSupportedAbis
 
+export const pickCarAudioFile = UtilsModule.pickCarAudioFile as () => Promise<string | null>
+
 export const installApk = (filePath: string, fileProviderAuthority: string) => UtilsModule.installApk(filePath, fileProviderAuthority)
 
 

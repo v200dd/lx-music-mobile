@@ -135,6 +135,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode verCode
         versionName verName
+        buildConfigField "boolean", "IS_CAR_EDITION", "false"
+        manifestPlaceholders = [lxLinkScheme: "lxmusic"]
     }
 
     splits {
@@ -183,10 +185,23 @@ android {
 
             signingConfig signingConfigs.release
         }
+        carRelease {
+            initWith release
+            matchingFallbacks = ['release']
+            applicationIdSuffix ".car"
+            buildConfigField "boolean", "IS_CAR_EDITION", "true"
+            manifestPlaceholders = [lxLinkScheme: "lxmusic-car"]
+        }
+    }
+
+    sourceSets {
+        // RN Flipper is a no-op in both release editions.
+        carRelease.java.srcDir 'src/release/java'
     }
 
     // applicationVariants are e.g. debug, release
     applicationVariants.all { variant ->
+        def apkName = variant.buildType.name == 'carRelease' ? "${applicationName}-car" : applicationName
         variant.outputs.each { output ->
             // For each separate APK per architecture, set a unique version code as described here:
             // https://developer.android.com/studio/build/configure-apk-splits.html
@@ -195,12 +210,12 @@ android {
             def abi = output.getFilter(OutputFile.ABI)
             if (abi == null) {  // null for the universal-debug, universal-release variants
                 output.outputFileName =
-                        "${applicationName}-v${defaultConfig.versionName}-universal.apk"
+                        "${apkName}-v${defaultConfig.versionName}-universal.apk"
             } else {
                 output.versionCodeOverride =
                         defaultConfig.versionCode * 1000 + versionCodes.get(abi)
                 output.outputFileName =
-                        "${applicationName}-v${defaultConfig.versionName}-${abi}.apk"
+                        "${apkName}-v${defaultConfig.versionName}-${abi}.apk"
             }
 
         }

@@ -16,6 +16,8 @@
 
 **本分支：** [Android 精简版、13 个内置音源及构建说明](doc/bundled-sources.md)
 
+**独立 Android 车机版：** [长安 CS55 PLUS 第三代适配、APK 下载及构建说明](doc/cs55plus-car.md)
+
 ## 说明
 
 所用技术栈：

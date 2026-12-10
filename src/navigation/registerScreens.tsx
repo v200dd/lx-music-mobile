@@ -10,6 +10,8 @@ import {
   // Setting,
 } from '@/screens'
 import { Provider } from '@/store/Provider'
+import { isCarEdition } from '@/config/appEdition'
+import CarHome from '@/screens/Car'
 
 import {
   HOME_SCREEN,
@@ -36,7 +38,7 @@ function WrappedComponent(Component: any) {
 }
 
 export default () => {
-  Navigation.registerComponent(HOME_SCREEN, () => WrappedComponent(Home))
+  Navigation.registerComponent(HOME_SCREEN, () => WrappedComponent(isCarEdition ? CarHome : Home))
   Navigation.registerComponent(PLAY_DETAIL_SCREEN, () => WrappedComponent(PlayDetail))
   Navigation.registerComponent(SONGLIST_DETAIL_SCREEN, () => WrappedComponent(SonglistDetail))
   Navigation.registerComponent(COMMENT_SCREEN, () => WrappedComponent(Comment))

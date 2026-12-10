@@ -1,0 +1,95 @@
+name: Build CS55 PLUS car APK
+
+on:
+  push:
+    branches: [feature/cs55plus-car]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: car-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Install dependencies and test bundled sources
+        env:
+          npm_config_before: '2026-11-28T03:46:03Z'
+        run: |
+          git config --global url.https://github.com/.insteadOf ssh://git@github.com/
+          npm ci --no-audit --no-fund
+          npm run test:sources
+      - name: Install pinned Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;26.1.10909125' 'cmake;3.22.1'
+      - name: Build standalone car release
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.CAR_KEYSTORE_BASE64 }}
+          RELEASE_ALIAS: ${{ secrets.CAR_KEY_ALIAS }}
+          RELEASE_STORE_PASS: ${{ secrets.CAR_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_PASS: ${{ secrets.CAR_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/lx-car-signing.keystore"
+          trap 'rm -f "$ks"' EXIT
+          if [[ -n "$KEYSTORE_B64" ]]; then
+            : "${RELEASE_ALIAS:?Missing CAR_KEY_ALIAS}" "${RELEASE_STORE_PASS:?Missing CAR_KEYSTORE_PASSWORD}" "${RELEASE_KEY_PASS:?Missing CAR_KEY_PASSWORD}"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ks"
+            echo 'Signing: persistent car edition certificate' >> "$GITHUB_STEP_SUMMARY"
+          else
+            RELEASE_ALIAS=car-preview
+            RELEASE_STORE_PASS=$(openssl rand -hex 24)
+            echo "::add-mask::$RELEASE_STORE_PASS"
+            export RELEASE_STORE_PASS RELEASE_KEY_PASS="$RELEASE_STORE_PASS"
+            keytool -genkeypair -keystore "$ks" -storetype PKCS12 -alias "$RELEASE_ALIAS" -keyalg RSA -keysize 3072 -validity 3650 -storepass:env RELEASE_STORE_PASS -keypass:env RELEASE_KEY_PASS -dname 'CN=LX Music Car CI Preview'
+            echo 'Signing: temporary preview certificate; APKs from other runs may require uninstalling first' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          unset KEYSTORE_B64
+          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$ks" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS="$RELEASE_ALIAS" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD="$RELEASE_STORE_PASS" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD="$RELEASE_KEY_PASS"
+          ./gradlew --no-daemon --console=plain --max-workers=2 :app:assembleCarRelease :app:processReleaseMainManifest
+      - name: Verify APK signature, car manifest and bundled resources
+        run: |
+          set -euo pipefail
+          apks=(android/app/build/outputs/apk/carRelease/*-universal.apk)
+          test "${#apks[@]}" -eq 1 && test -s "${apks[0]}"
+          mkdir -p dist
+          apk=dist/LX-Music-Car-CS55Plus-universal.apk
+          cp "${apks[0]}" "$apk"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/car-signature.txt"
+          grep -E 'Verified using v[12] scheme|certificate SHA-256 digest' "$RUNNER_TEMP/car-signature.txt" >> "$GITHUB_STEP_SUMMARY"
+          "$bt/zipalign" -c 4 "$apk"
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/car-badging.txt"
+          grep -Fx "application-label:'LX Music 车机版'" "$RUNNER_TEMP/car-badging.txt"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" > "$RUNNER_TEMP/car-manifest.xml"
+          mobile_manifest=android/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+          python3 scripts/car/verify_apk.py "$apk" "$RUNNER_TEMP/car-manifest.xml" "$mobile_manifest"
+          (cd dist && sha256sum *.apk > SHA256SUMS)
+          cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload installable car APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LX-Music-Car-CS55Plus-universal
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

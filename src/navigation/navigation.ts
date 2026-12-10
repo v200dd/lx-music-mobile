@@ -14,6 +14,7 @@ import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { getStatusBarStyle } from './utils'
 import { windowSizeTools } from '@/utils/windowSizeTools'
 import { type ListInfoItem } from '@/store/songlist/state'
+import { CAR_BACKGROUND, isCarEdition } from '@/config/appEdition'
 
 // const store = getStore()
 // const getTheme = () => getter('common', 'theme')(store.getState())
@@ -66,17 +67,18 @@ export async function pushHomeScreen() {
                 drawBehind: false,
               },
               statusBar: {
-                drawBehind: true,
+                drawBehind: !isCarEdition,
                 visible: true,
-                style: getStatusBarStyle(theme.isDark),
-                backgroundColor: 'transparent',
+                style: getStatusBarStyle(isCarEdition || theme.isDark),
+                backgroundColor: isCarEdition ? CAR_BACKGROUND : 'transparent',
               },
               navigationBar: {
                 // visible: false,
-                backgroundColor: theme['c-content-background'],
+                backgroundColor: isCarEdition ? CAR_BACKGROUND : theme['c-content-background'],
               },
               layout: {
-                componentBackgroundColor: theme['c-content-background'],
+                componentBackgroundColor: isCarEdition ? CAR_BACKGROUND : theme['c-content-background'],
+                orientation: isCarEdition ? ['landscape'] : undefined,
               },
             },
           },
