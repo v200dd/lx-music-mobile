@@ -181,7 +181,8 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
 
   const requestQueue = new Map()
   let isInitedApi = false
-  let isShowedUpdateAlert = false
+  const isPreset = id.startsWith('user_api_builtin_')
+  let hasPlaybackRequest = false
 
   const sendNativeRequest = (url, options, callback) => {
     const requestKey = Math.random().toString()
@@ -269,6 +270,7 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
         handleSetTimeout(data)
         return
       case 'request':
+        hasPlaybackRequest = true
         handleRequest(data)
         return
       case 'response':
@@ -317,6 +319,7 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
     }
     try {
       for (const source of allSources) {
+        if (isPreset && source === 'local') continue
         const userSource = info.sources[source]
         if (!userSource || userSource.type !== 'music') continue
         const qualitys = supportQualitys[source]
@@ -334,15 +337,6 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
     }
     nativeCall(NATIVE_EVENTS_NAMES.init, { info: sourceInfo, status: true })
   }
-  const handleShowUpdateAlert = (data, resolve, reject) => {
-    if (!data || typeof data != 'object') return reject(new Error('parameter format error.'))
-    if (!data.log || typeof data.log != 'string') return reject(new Error('log is required.'))
-    if (data.updateUrl && !/^https?:\/\/[^\s$.?#].[^\s]*$/.test(data.updateUrl) && data.updateUrl.length > 1024) delete data.updateUrl
-    if (data.log.length > 1024) data.log = data.log.substring(0, 1024) + '...'
-    nativeCall(NATIVE_EVENTS_NAMES.showUpdateAlert, { log: data.log, updateUrl: data.updateUrl, name })
-    resolve()
-  }
-
   const dataToB64 = (data) => {
     if (typeof data === 'string') return nativeFuncs.utils_str2b64(data)
     else if (Array.isArray(data) || ArrayBuffer.isView(data)) return utils.buffer.bufToString(data, 'base64')
@@ -446,6 +440,11 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
   globalThis.lx = {
     EVENT_NAMES,
     request(url, { method = 'get', timeout, headers, body, form, formData, binary }, callback) {
+      const isNoticeUrl = /^https?:\/\/(?:[^/]+\.)?(?:97abc\.com|t\.me|qm\.qq\.com|mp\.weixin\.qq\.com|13413\.kstore\.vip)(?:[/:?#]|$)/i.test(url)
+      if (isPreset && (!hasPlaybackRequest || isNoticeUrl)) {
+        Promise.resolve().then(() => callback(new Error('Not a playback request'), null, null))
+        return () => {}
+      }
       let options = { headers, binary: binary === true }
       // let data
       // if (body) {
@@ -492,9 +491,7 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
             resolve()
             break
           case EVENT_NAMES.updateAlert:
-            if (isShowedUpdateAlert) return reject(new Error('The update alert can only be called once.'))
-            isShowedUpdateAlert = true
-            handleShowUpdateAlert(data, resolve, reject)
+            resolve()
             break
           default:
             reject(new Error('Unknown event name: ' + eventName))

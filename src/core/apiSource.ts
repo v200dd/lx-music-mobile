@@ -3,11 +3,13 @@ import musicSdk from '@/utils/musicSdk'
 // import apiSourceInfo from '@renderer/utils/musicSdk/api-source-info'
 import { updateSetting } from './common'
 import settingState from '@/store/setting/state'
-import { destroyUserApi, setUserApi } from './userApi'
+import { defaultBundledSourceId, normalizeBundledSourceId } from '@/config/bundledSources'
+import { destroyUserApi, setUserApi, setUserApiStatus } from './userApi'
 import apiSourceInfo from '@/utils/musicSdk/api-source-info'
 
 
-export const setApiSource = (apiId: string) => {
+export const setApiSource = (requestedApiId: string) => {
+  const apiId = normalizeBundledSourceId(requestedApiId)
   if (global.lx.apiInitPromise[1]) {
     global.lx.apiInitPromise[0] = new Promise(resolve => {
       global.lx.apiInitPromise[1] = false
@@ -19,11 +21,12 @@ export const setApiSource = (apiId: string) => {
   }
   if (/^user_api/.test(apiId)) {
     setUserApi(apiId).catch(err => {
+      if (settingState.setting['common.apiSource'] !== apiId) return
+      setUserApiStatus(false, 'failed')
       if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](false)
       console.log(err)
-      let api = apiSourceInfo.find(api => !api.disabled)
-      if (!api) return
-      if (api.id != settingState.setting['common.apiSource']) setApiSource(api.id)
+      const fallback = apiSourceInfo.find(api => !api.disabled)?.id ?? defaultBundledSourceId
+      if (fallback !== apiId) setApiSource(fallback)
     })
   } else {
     // @ts-expect-error

@@ -1,0 +1,13 @@
+{
+  "shortLink": "https://url.200996.xyz/yinyue",
+  "revision": "5e65b31025f33af81215b438aee56c05d21afda4",
+  "sources": [
+    {
+      "slug": "allinone",
+      "name": "v200dd 全音源聚合",
+      "version": "1.0.1",
+      "path": "allinone/1.0.1.js",
+      "sha256": "d130d31318b6a9667d385fccd74ea6f09b1ecc812321937910de897f62666d45"
+    }
+  ]
+}

@@ -102,6 +102,26 @@ def verCode = npmPackageJson["versionCode"]
 def verName = npmPackageJson["version"]
 def applicationName = npmPackageJson["name"]
 
+// AGP owns each variant's generated asset directory and wires its producer
+// into all consumers, including mergeAssets and the release lint model.
+abstract class PrepareLxAssets extends Exec {
+    @org.gradle.api.tasks.OutputDirectory
+    abstract org.gradle.api.file.DirectoryProperty getGeneratedAssets()
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def prepare = tasks.register("prepare${variant.name.capitalize()}LxSources", PrepareLxAssets) {
+        workingDir rootProject.projectDir.parentFile
+        commandLine "node", "scripts/bundled-sources/prepare.cjs"
+        inputs.files(fileTree("../../scripts/bundled-sources") { include "*.cjs" },
+            file("../../src/config/bundledSourceLock.json"), file("../../package-lock.json"))
+        doFirst { task ->
+            task.environment("LX_PRESET_ASSET_ROOT", task.generatedAssets.get().asFile.absolutePath)
+        }
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(prepare, { task -> task.generatedAssets })
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 

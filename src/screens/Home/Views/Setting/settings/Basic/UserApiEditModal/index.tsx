@@ -1,7 +1,7 @@
 import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import Text from '@/components/common/Text'
-import { View, TouchableOpacity } from 'react-native'
-import { createStyle, openUrl } from '@/utils/tools'
+import { View } from 'react-native'
+import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import Dialog, { type DialogType } from '@/components/common/Dialog'
@@ -95,10 +95,6 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
     dialogRef.current?.setVisible(false)
   }
 
-  const openFAQPage = () => {
-    void openUrl('https://lyswhut.github.io/lx-music-doc/mobile/custom-source')
-  }
-
   return (
     visible
       ? (
@@ -107,17 +103,6 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
               {/* <UrlInput ref={inputRef} /> */}
               <Text size={16} style={styles.title}>{t('user_api_title')}</Text>
               <List />
-              <View style={styles.tips}>
-                <Text style={styles.tipsText} size={12}>
-                  {t('user_api_readme')}
-                </Text>
-                <TouchableOpacity onPress={openFAQPage}>
-                  <Text style={{ ...styles.tipsText, textDecorationLine: 'underline' }} size={12} color={theme['c-primary-font']}>FAQ</Text>
-                </TouchableOpacity>
-                <View>
-                  <Text style={styles.tipsText} size={12}>{t('user_api_note')}</Text>
-                </View>
-              </View>
             </View>
             <View style={styles.btns}>
               <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
@@ -143,18 +128,6 @@ const styles = createStyle({
   title: {
     marginBottom: 15,
     textAlign: 'center',
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
-  },
-  tips: {
-    paddingHorizontal: 7,
-    marginTop: 15,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  tipsText: {
-    marginTop: 8,
-    textAlignVertical: 'bottom',
-    // lineHeight: 18,
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   btns: {
