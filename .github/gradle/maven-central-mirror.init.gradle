@@ -1,0 +1,41 @@
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// CI runners can be rate-limited by Central. Use Google's HTTPS copy while
+// retaining the existing repository order, Gradle Plugin Portal and Google Maven.
+def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def centralHosts = ['repo.maven.apache.org', 'repo1.maven.org']
+def useCentralMirror = { RepositoryHandler repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { MavenArtifactRepository repository ->
+        def address = repository.url
+        if (address?.scheme == 'https' && address.host in centralHosts && address.path in ['/maven2', '/maven2/']) {
+            repository.url = mirrorUrl
+        }
+    }
+}
+
+gradle.beforeSettings { settings ->
+    // Also runs for React Native's included Gradle plugin build. Its settings
+    // plugin resolves dependencies before any project build script is evaluated.
+    useCentralMirror(settings.buildscript.repositories)
+    useCentralMirror(settings.pluginManagement.repositories)
+    useCentralMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.settingsEvaluated { settings ->
+    // If the build uses the implicit plugin portal, put Central's mirror first
+    // for project plugins instead of letting the portal redirect to Central.
+    def repositories = settings.pluginManagement.repositories
+    if (repositories.isEmpty()) {
+        repositories.maven {
+            name = 'MavenCentralGoogleMirror'
+            url = mirrorUrl
+        }
+        repositories.gradlePluginPortal()
+    }
+}
+
+gradle.beforeProject { project ->
+    useCentralMirror(project.buildscript.repositories)
+    useCentralMirror(project.repositories)
+}

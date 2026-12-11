@@ -65,6 +65,8 @@ jobs:
           fi
           unset KEYSTORE_B64
           export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$ks" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS="$RELEASE_ALIAS" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD="$RELEASE_STORE_PASS" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD="$RELEASE_KEY_PASS"
+          install -D -m 0644 "$GITHUB_WORKSPACE/.github/gradle/maven-central-mirror.init.gradle" \
+            "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/lx-maven-central-mirror.gradle"
           ./gradlew --no-daemon --console=plain --max-workers=2 :app:assembleRelease
       - name: Verify universal APK, signature and resource digests
         env:
