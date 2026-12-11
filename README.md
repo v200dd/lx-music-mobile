@@ -14,7 +14,7 @@
 
 <p align="center">一个基于 React Native 开发的音乐软件</p>
 
-**本分支：** [Android 精简版、13 个内置音源及构建说明](doc/bundled-sources.md)
+**本分支：** [Android 精简版、v200dd 全音源聚合及构建说明](doc/bundled-sources.md)
 
 ## 说明
 

@@ -37,6 +37,7 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;26.1.10909125' 'cmake;3.22.1'
       - name: Build standalone release APK
+        id: build
         working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_STORE_FILE_BASE64 }}
@@ -51,6 +52,7 @@ jobs:
           if [[ -n "$KEYSTORE_B64" ]]; then
             : "${RELEASE_ALIAS:?Missing signing alias}" "${RELEASE_STORE_PASS:?Missing signing password}" "${RELEASE_KEY_PASS:?Missing key password}"
             printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ks"
+            echo 'signing=repository' >> "$GITHUB_OUTPUT"
             echo 'Signing: repository certificate' >> "$GITHUB_STEP_SUMMARY"
           else
             RELEASE_ALIAS=ci-preview
@@ -58,12 +60,15 @@ jobs:
             echo "::add-mask::$RELEASE_STORE_PASS"
             export RELEASE_STORE_PASS RELEASE_KEY_PASS="$RELEASE_STORE_PASS"
             keytool -genkeypair -keystore "$ks" -storetype PKCS12 -alias "$RELEASE_ALIAS" -keyalg RSA -keysize 3072 -validity 3650 -storepass:env RELEASE_STORE_PASS -keypass:env RELEASE_KEY_PASS -dname 'CN=LX Music CI Preview'
+            echo 'signing=preview' >> "$GITHUB_OUTPUT"
             echo 'Signing: ephemeral CI preview certificate (unique to this run)' >> "$GITHUB_STEP_SUMMARY"
           fi
           unset KEYSTORE_B64
           export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$ks" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS="$RELEASE_ALIAS" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD="$RELEASE_STORE_PASS" ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD="$RELEASE_KEY_PASS"
           ./gradlew --no-daemon --console=plain --max-workers=2 :app:assembleRelease
       - name: Verify universal APK, signature and resource digests
+        env:
+          SIGNING_MODE: ${{ steps.build.outputs.signing }}
         run: |
           set -euo pipefail
           apks=(android/app/build/outputs/apk/release/*-universal.apk)
@@ -82,14 +87,17 @@ jobs:
           entries = json.loads(pathlib.Path('src/config/bundledSourceLock.json').read_text())['sources']
           with zipfile.ZipFile('dist/LX-Music-clean-universal.apk') as z:
               names = set(z.namelist())
-              pins = {'assets/bundled-sources/' + e['slug'] + '.js': e['assetSha256'] for e in entries}
-              assert len(pins) == 13 and {n for n in names if n.startswith('assets/bundled-sources/') and n.endswith('.js')} == set(pins)
+              pins = {'assets/bundled-sources/' + e['slug'] + '.js': e['sha256'] for e in entries}
+              assert set(pins) == {'assets/bundled-sources/allinone.js'}
+              assert {n for n in names if n.startswith('assets/bundled-sources/') and not n.endswith('/')} == set(pins)
               assert all(hashlib.sha256(z.read(n)).hexdigest() == digest for n, digest in pins.items())
               assert z.read('assets/script/user-api-preload.js') == pathlib.Path('android/app/src/main/assets/script/user-api-preload.js').read_bytes()
               assert len(z.read('assets/index.android.bundle')) > 0
               assert {n.split('/')[1] for n in names if n.startswith('lib/') and n.endswith('.so')} == {'arm64-v8a','armeabi-v7a','x86','x86_64'}
           PY
           (cd dist && sha256sum *.apk > SHA256SUMS)
+          printf 'signing=%s\ncommit=%s\n' "$SIGNING_MODE" "$GITHUB_SHA" > dist/BUILD-INFO.txt
+          grep -E 'Verified using v[12] scheme|certificate SHA-256 digest' "$RUNNER_TEMP/apk-signature.txt" >> dist/BUILD-INFO.txt
           cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
@@ -99,3 +107,47 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+
+  publish:
+    needs: apk
+    # Ordinary branch pushes build an artifact only; a release is explicitly requested in the commit body.
+    if: github.repository == 'v200dd/lx-music-mobile' && github.event_name == 'push' && contains(github.event.head_commit.message, '[publish apk]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: LX-Music-clean-universal
+          path: dist
+      - name: Publish the verified APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum --strict --check SHA256SUMS)
+          grep -Fx "commit=$GITHUB_SHA" dist/BUILD-INFO.txt
+          app_version=$(node -p 'require("./package.json").version')
+          source_version=$(node -p 'require("./src/config/bundledSourceLock.json").sources[0].version')
+          tag="clean-v${app_version}-allinone-${source_version}-${GITHUB_SHA:0:7}"
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          - Android 通用 APK；仅内置并默认选中 v200dd 全音源聚合 ${source_version}。
+          - 保留精简版去引流、启动及设置改动；无需手动导入音源。
+          - 构建提交：${GITHUB_SHA}
+          - APK 已验证签名、内置文件摘要及架构。请在英文文件名的 APK 资产处下载。
+          EOF
+          if grep -Fxq 'signing=preview' dist/BUILD-INFO.txt; then
+            printf '\n使用临时 CI 签名，不能覆盖签名不同的已安装版本；重新安装前先备份歌单。\n' >> "$RUNNER_TEMP/release-notes.md"
+          fi
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" dist/LX-Music-clean-universal.apk dist/SHA256SUMS dist/BUILD-INFO.txt \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "LX Music 精简版 ${app_version} · 聚合源 ${source_version}" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets > "$RUNNER_TEMP/published-release.json"
+          node -e 'const r=require(process.argv[1]); if(!r.assets.some(a=>a.name==="LX-Music-clean-universal.apk" && a.size>0)) process.exit(1); console.log(`Release: ${r.url}`)' "$RUNNER_TEMP/published-release.json" | tee -a "$GITHUB_STEP_SUMMARY"
