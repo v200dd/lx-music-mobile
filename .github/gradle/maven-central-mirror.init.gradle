@@ -4,7 +4,26 @@ import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 // CI runners can be rate-limited by Central. Use Google's HTTPS copy while
 // retaining the existing repository order, Gradle Plugin Portal and Google Maven.
 def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def mirrorName = 'MavenCentralGoogleMirror'
 def centralHosts = ['repo.maven.apache.org', 'repo1.maven.org']
+
+def addCentralMirrorFirst = { RepositoryHandler repositories ->
+    if (repositories.findByName(mirrorName) != null) return
+    def mirror = repositories.maven {
+        name = mirrorName
+        url = mirrorUrl
+        // Keep Android-specific build artifacts on the configured Google Maven repository.
+        content {
+            excludeGroupByRegex('com\\.android(\\..*)?')
+            excludeGroupByRegex('androidx(\\..*)?')
+        }
+    }
+    if (repositories.size() > 1) {
+        repositories.remove(mirror)
+        repositories.addFirst(mirror)
+    }
+}
+
 def useCentralMirror = { RepositoryHandler repositories ->
     repositories.withType(MavenArtifactRepository).configureEach { MavenArtifactRepository repository ->
         def address = repository.url
@@ -27,15 +46,15 @@ gradle.settingsEvaluated { settings ->
     // for project plugins instead of letting the portal redirect to Central.
     def repositories = settings.pluginManagement.repositories
     if (repositories.isEmpty()) {
-        repositories.maven {
-            name = 'MavenCentralGoogleMirror'
-            url = mirrorUrl
-        }
+        addCentralMirrorFirst(repositories)
         repositories.gradlePluginPortal()
     }
 }
 
 gradle.beforeProject { project ->
+    // Legacy React Native modules can use only google() + gradlePluginPortal()
+    // in buildscript.repositories, with no mavenCentral() URL to rewrite.
+    addCentralMirrorFirst(project.buildscript.repositories)
     useCentralMirror(project.buildscript.repositories)
     useCentralMirror(project.repositories)
 }
